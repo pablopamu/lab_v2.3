@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LAB // v2.3</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:       #0a0a0b;
+            --bg2:      #111114;
+            --bg3:      #18181c;
+            --bg4:      #1f1f25;
+            --border:   #27272f;
+            --border2:  #35353f;
+            --text:     #e2e2e8;
+            --text2:    #7f7f96;
+            --text3:    #4a4a5a;
+            --accent:   #5b8fff;
+            --accent2:  #3d6fd4;
+            --green:    #3ecf6e;
+            --red:      #e05656;
+            --yellow:   #d4a843;
+            --orange:   #e07d3c;
+            --purple:   #a78bfa;
+            --mono:     'IBM Plex Mono', monospace;
+            --sans:     'IBM Plex Sans', sans-serif;
+            --sidebar-w: 290px;
+            --sessions-w: 280px;
+            --topbar-h: 44px;
+            --transition: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font-size: 13px;
+        }
+
+        /* ─── SCROLLBAR ─── */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+        /* ─── TOPBAR ─── */
+        #topbar {
+            height: var(--topbar-h);
+            background: var(--bg2);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 14px;
+            gap: 12px;
+            flex-shrink: 0;
+            z-index: 50;
+        }
+
+        .topbar-brand {
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: 2px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        #resession-badge {
+            display: none;
+            font-family: var(--mono);
+            font-size: 9px;
+            font-weight: 500;
+            color: var(--purple);
+            background: rgba(167,139,250,0.1);
+            border: 1px solid rgba(167,139,250,0.3);
+            padding: 2px 8px;
+            border-radius: 2px;
+            letter-spacing: 1px;
+            animation: badgePulse 2s ease infinite;
+        }
+
+        @keyframes badgePulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .topbar-sep { width: 1px; height: 20px; background: var(--border); flex-shrink: 0; }
+
+        /* Session timer en topbar */
+        #session-clock {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text2);
+            white-space: nowrap;
+        }
+        #session-clock span { color: var(--text); }
+
+        .topbar-spacer { flex: 1; }
+
+        .btn {
+            font-family: var(--mono);
+            font-size: 10px;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text2);
+            padding: 4px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: var(--transition);
+            white-space: nowrap;
+            letter-spacing: 0.5px;
+        }
+        .btn:hover { border-color: var(--border2); color: var(--text); background: var(--bg3); }
+        .btn.active { border-color: var(--accent); color: var(--accent); }
+        .btn-accent { background: var(--accent2); border-color: var(--accent); color: #fff; font-weight: 500; }
+        .btn-accent:hover { background: var(--accent); color: #fff; }
+        .btn-danger { border-color: transparent; color: var(--text3); }
+        .btn-danger:hover { border-color: var(--red); color: var(--red); background: rgba(224,86,86,0.08); }
+
+        /* ─── LAYOUT PRINCIPAL ─── */
+        #workspace {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ─── SIDEBAR IZQUIERDO (Inferencia) ─── */
+        #sidebar {
+            width: var(--sidebar-w);
+            background: var(--bg2);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: width var(--transition), opacity var(--transition);
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        #sidebar.collapsed { width: 0; opacity: 0; pointer-events: none; }
+
+        #sidebar-toggle {
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 48px;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            border-left: none;
+            border-radius: 0 4px 4px 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text3);
+            font-size: 9px;
+            z-index: 10;
+            transition: var(--transition);
+        }
+        #sidebar-toggle:hover { color: var(--text); background: var(--bg4); }
+
+        /* ─── SIDEBAR DERECHO (Sesiones) ─── */
+        #sessions-panel {
+            width: var(--sessions-w);
+            background: var(--bg2);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: width var(--transition), opacity var(--transition);
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        #sessions-panel.collapsed { width: 0; opacity: 0; pointer-events: none; }
+
+        #sessions-toggle {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 48px;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            border-right: none;
+            border-radius: 4px 0 0 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text3);
+            font-size: 9px;
+            z-index: 10;
+            transition: var(--transition);
+        }
+        #sessions-toggle:hover { color: var(--text); background: var(--bg4); }
+
+        /* ─── PANEL SECTIONS ─── */
+        .panel-inner { overflow-y: auto; flex: 1; }
+
+        .panel-header {
+            padding: 12px 14px 10px;
+            border-bottom: 1px solid var(--border);
+            font-family: var(--mono);
+            font-size: 9px;
+            font-weight: 600;
+            color: var(--text3);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+
+        .section {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .section-label {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--text3);
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        select {
+            width: 100%;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 5px 8px;
+            border-radius: 3px;
+            outline: none;
+            font-family: var(--mono);
+            font-size: 11px;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%234a4a5a'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+        }
+        select:focus { border-color: var(--border2); }
+
+        .meta-bar {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--accent);
+            background: rgba(91,143,255,0.07);
+            border: 1px solid rgba(91,143,255,0.15);
+            padding: 5px 8px;
+            border-radius: 3px;
+            margin-top: 6px;
+            line-height: 1.7;
+        }
+
+        textarea.sys-prompt {
+            width: 100%;
+            height: 110px;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px;
+            resize: none;
+            border-radius: 3px;
+            font-family: var(--mono);
+            font-size: 10px;
+            outline: none;
+            line-height: 1.5;
+        }
+        textarea.sys-prompt:focus { border-color: var(--border2); }
+
+        .slider-group { margin-top: 10px; }
+        .slider-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 4px;
+        }
+        .slider-name { font-family: var(--mono); font-size: 10px; color: var(--text2); }
+        .slider-val { font-family: var(--mono); font-size: 10px; color: var(--accent); font-weight: 500; }
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+            height: 3px;
+        }
+
+        /* ─── CHAT ÁREA ─── */
+        #chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #chat {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* ─── MENSAJES ─── */
+        .msg {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-width: 88%;
+            animation: msgIn 0.25s ease;
+        }
+        @keyframes msgIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg.user { align-self: flex-end; align-items: flex-end; }
+        .msg.assistant { align-self: flex-start; align-items: flex-start; }
+
+        .msg-meta {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--text3);
+            padding: 0 4px;
+        }
+
+        .msg-bubble {
+            padding: 11px 15px;
+            border-radius: 4px;
+            line-height: 1.6;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .msg.user .msg-bubble {
+            background: var(--bg4);
+            border: 1px solid var(--border2);
+            color: var(--text);
+        }
+        .msg.assistant .msg-bubble {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+
+        /* Burbuja en re-sesión */
+        body.resession .msg.assistant .msg-bubble {
+            border-color: rgba(167,139,250,0.2);
+        }
+
+        /* ─── TURN TOOLS ─── */
+        .turn-tools {
+            display: none;
+            gap: 10px;
+            align-items: center;
+            padding: 0 2px;
+        }
+        .turn-tools.visible { display: flex; }
+        .turn-metric {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--accent2);
+        }
+        .turn-btn {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--text3);
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+            transition: var(--transition);
+        }
+        .turn-btn:hover { color: var(--text2); }
+        .turn-btn.danger:hover { color: var(--red); }
+
+        .turn-params {
+            display: none;
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--text3);
+            background: var(--bg);
+            border: 1px dashed var(--border);
+            padding: 6px 8px;
+            border-radius: 3px;
+            line-height: 1.7;
+            margin-top: 4px;
+        }
+
+        /* ─── SELECTION MODE ─── */
+        .msg-select-cb {
+            display: none;
+            width: 14px;
+            height: 14px;
+            accent-color: var(--red);
+            cursor: pointer;
+            flex-shrink: 0;
+            margin-top: 12px;
+        }
+        body.select-mode .msg-select-cb { display: block; }
+        body.select-mode .msg.user { flex-direction: row-reverse; gap: 8px; }
+        body.select-mode .msg.assistant { flex-direction: row; gap: 8px; }
+
+        #select-toolbar {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 24px;
+            background: rgba(224,86,86,0.08);
+            border-top: 1px solid rgba(224,86,86,0.2);
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text2);
+        }
+        #select-toolbar.visible { display: flex; }
+
+        /* ─── MONITOR DE INFERENCIA ─── */
+        #inference-monitor {
+            display: none;
+            margin: 0 24px 8px;
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 10px 14px;
+            font-family: var(--mono);
+            font-size: 10px;
+        }
+        #inference-monitor.visible { display: block; }
+
+        .monitor-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .monitor-row:last-child { margin-bottom: 0; }
+
+        .monitor-phase {
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            padding: 2px 6px;
+            border-radius: 2px;
+        }
+        .phase-processing { color: var(--yellow); background: rgba(212,168,67,0.1); border: 1px solid rgba(212,168,67,0.2); }
+        .phase-generating { color: var(--green); background: rgba(62,207,110,0.1); border: 1px solid rgba(62,207,110,0.2); animation: phasePulse 1s ease infinite; }
+        .phase-done       { color: var(--text3); background: transparent; border: 1px solid var(--border); }
+        .phase-error      { color: var(--red); background: rgba(224,86,86,0.1); border: 1px solid rgba(224,86,86,0.2); }
+
+        @keyframes phasePulse {
+            0%, 100% { opacity: 1; }
+            50%  { opacity: 0.7; }
+        }
+
+        .monitor-label { color: var(--text3); }
+        .monitor-val   { color: var(--text); font-weight: 500; }
+        .monitor-accent { color: var(--accent); font-weight: 500; }
+
+        .monitor-dots::after {
+            content: '';
+            animation: dots 1.2s steps(4, end) infinite;
+        }
+        @keyframes dots {
+            0%   { content: ''; }
+            25%  { content: '.'; }
+            50%  { content: '..'; }
+            75%  { content: '...'; }
+            100% { content: ''; }
+        }
+
+        /* ─── INPUT ÁREA ─── */
+        #input-area {
+            padding: 12px 24px 14px;
+            border-top: 1px solid var(--border);
+            background: var(--bg2);
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+            flex-shrink: 0;
+        }
+
+        #user-input {
+            flex: 1;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 9px 12px;
+            font-size: 13px;
+            font-family: var(--sans);
+            border-radius: 3px;
+            resize: none;
+            outline: none;
+            height: 40px;
+            max-height: 160px;
+            line-height: 1.5;
+            transition: border-color var(--transition);
+        }
+        #user-input:focus { border-color: var(--border2); }
+
+        .send-btn {
+            height: 40px;
+            padding: 0 18px;
+            font-family: var(--mono);
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            background: var(--accent2);
+            color: #fff;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: var(--transition);
+            white-space: nowrap;
+        }
+        .send-btn:hover { background: var(--accent); }
+
+        #btn-stop {
+            display: none;
+            height: 40px;
+            padding: 0 14px;
+            font-family: var(--mono);
+            font-size: 10px;
+            font-weight: 600;
+            background: rgba(224,86,86,0.15);
+            border: 1px solid var(--red);
+            color: var(--red);
+            border-radius: 3px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        #btn-stop:hover { background: rgba(224,86,86,0.25); }
+
+        /* ─── SCRUB ALERT (inline) ─── */
+        .scrub-alert {
+            margin-top: 8px;
+            background: rgba(224,86,86,0.07);
+            border: 1px solid rgba(224,86,86,0.25);
+            border-radius: 3px;
+            padding: 10px 12px;
+            font-family: var(--mono);
+            font-size: 10px;
+        }
+        .scrub-alert-title { color: var(--red); margin-bottom: 8px; }
+        .scrub-alert-btns { display: flex; gap: 8px; }
+        .scrub-yes { background: var(--red); color: #fff; border: none; border-radius: 3px; padding: 5px 12px; cursor: pointer; font-family: var(--mono); font-size: 10px; }
+        .scrub-no  { background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: 3px; padding: 5px 12px; cursor: pointer; font-family: var(--mono); font-size: 10px; }
+        .scrub-no:hover { border-color: var(--border2); color: var(--text); }
+
+        /* ─── PANEL DE SESIONES ─── */
+        .session-item {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: background var(--transition);
+        }
+        .session-item:hover { background: var(--bg3); }
+        .session-item.active { background: rgba(91,143,255,0.08); border-left: 2px solid var(--accent); }
+        .session-title {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 3px;
+        }
+        .session-sub {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--text3);
+        }
+
+        /* ─── MODAL ─── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            backdrop-filter: blur(3px);
+        }
+        .modal-overlay.open { display: flex; }
+
+        .modal {
+            background: var(--bg2);
+            border: 1px solid var(--border2);
+            border-radius: 6px;
+            padding: 20px;
+            width: 420px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .modal h3 {
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: 1px;
+        }
+        .modal input, .modal textarea {
+            width: 100%;
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 10px;
+            border-radius: 3px;
+            font-family: var(--sans);
+            font-size: 12px;
+            outline: none;
+            resize: none;
+        }
+        .modal input:focus, .modal textarea:focus { border-color: var(--border2); }
+        .modal-btns { display: flex; justify-content: flex-end; gap: 8px; }
+
+        /* ─── EMPTY STATE ─── */
+        #empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: var(--text3);
+            font-family: var(--mono);
+            font-size: 10px;
+            letter-spacing: 1px;
+        }
+        #empty-state .big { font-size: 28px; margin-bottom: 8px; opacity: 0.3; }
+    </style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div id="topbar">
+    <div class="topbar-brand">LAB // v2.3</div>
+    <div id="resession-badge">RE-SESSION</div>
+    <div class="topbar-sep"></div>
+    <div id="session-clock">sesión <span id="clock-val">00:00</span> &nbsp;·&nbsp; acum <span id="clock-acum">00:00</span></div>
+    <div class="topbar-spacer"></div>
+    <button class="btn" onclick="toggleSidebar()" id="btn-toggle-inf" title="Inferencia">⟨ INF</button>
+    <div class="topbar-sep"></div>
+    <button class="btn" onclick="toggleSelectMode()" id="btn-select-mode">☐ SELECCIONAR</button>
+    <button class="btn" onclick="nuevaConversacion()">+ NUEVA</button>
+    <button class="btn btn-accent" onclick="abrirModalFin()">↓ GUARDAR</button>
+    <div class="topbar-sep"></div>
+    <button class="btn" onclick="toggleSessions()" id="btn-toggle-ses">SES ⟩</button>
+</div>
+
+<!-- WORKSPACE -->
+<div id="workspace" style="position:relative;">
+
+    <!-- Toggle handle izquierdo -->
+    <div id="sidebar-toggle" onclick="toggleSidebar()">‹</div>
+
+    <!-- SIDEBAR INFERENCIA -->
+    <div id="sidebar">
+        <div class="panel-header">// INFERENCIA</div>
+        <div class="panel-inner">
+
+            <div class="section">
+                <span class="section-label">Modelo</span>
+                <select id="sel-model"><option value="">Cargando...</option></select>
+                <div id="meta-bar" class="meta-bar">—</div>
+            </div>
+
+            <div class="section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span class="section-label" style="margin:0;">System Prompt</span>
+                    <select id="sel-prompt" style="width:140px; font-size:9px;"><option value="">cargar .txt...</option></select>
+                </div>
+                <textarea id="prompt-textarea" class="sys-prompt" placeholder="Eres un asistente experto..."></textarea>
+            </div>
+
+            <div class="section">
+                <span class="section-label">Parámetros</span>
+
+                <div class="slider-group">
+                    <div class="slider-row"><span class="slider-name">Temperatura</span><span class="slider-val" id="val-temp">0.8</span></div>
+                    <input type="range" id="sl-temp" min="0" max="2" step="0.1" value="0.8" oninput="syncSlider('temp')">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-row"><span class="slider-name">Top P</span><span class="slider-val" id="val-topp">0.95</span></div>
+                    <input type="range" id="sl-topp" min="0" max="1" step="0.05" value="0.95" oninput="syncSlider('topp')">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-row"><span class="slider-name">Top K</span><span class="slider-val" id="val-topk">40</span></div>
+                    <input type="range" id="sl-topk" min="0" max="100" step="1" value="40" oninput="syncSlider('topk')">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-row"><span class="slider-name">Max Tokens</span><span class="slider-val" id="val-tokens">1024</span></div>
+                    <input type="range" id="sl-tokens" min="128" max="8192" step="128" value="1024" oninput="syncSlider('tokens')">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-row"><span class="slider-name">Timeout (s)</span><span class="slider-val" id="val-timeout">120</span></div>
+                    <input type="range" id="sl-timeout" min="30" max="300" step="10" value="120" oninput="syncSlider('timeout')">
+                </div>
+                <div class="slider-group" style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border);">
+                    <div class="slider-row"><span class="slider-name" style="color:var(--accent);">Turnos Memoria</span><span class="slider-val" id="val-hist">6</span></div>
+                    <input type="range" id="sl-hist" min="0" max="20" step="1" value="6" oninput="syncSlider('hist')">
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- CHAT -->
+    <div id="chat-container">
+
+        <div id="chat">
+            <div id="empty-state">
+                <div class="big">◎</div>
+                <span>LAB v2.3</span>
+                <span style="color:var(--text3); margin-top:4px;">escribe para comenzar</span>
+            </div>
+        </div>
+
+        <!-- Monitor de inferencia -->
+        <div id="inference-monitor">
+            <div class="monitor-row">
+                <span class="monitor-phase phase-processing" id="mon-phase">PROCESSING</span>
+                <span class="monitor-label">tiempo:</span>
+                <span class="monitor-val" id="mon-time">0.0s</span>
+                <span class="monitor-label" style="margin-left:8px;">tokens:</span>
+                <span class="monitor-accent" id="mon-tokens">0</span>
+                <span class="monitor-label" style="margin-left:8px;">T/s:</span>
+                <span class="monitor-accent" id="mon-tps">—</span>
+                <span class="monitor-label" style="margin-left:8px;">prompt:</span>
+                <span class="monitor-val" id="mon-prompt-tok">—</span>
+            </div>
+            <div class="monitor-row" style="margin-top:2px;">
+                <span class="monitor-label">estado<span class="monitor-dots"></span></span>
+            </div>
+        </div>
+
+        <!-- Toolbar selección múltiple -->
+        <div id="select-toolbar">
+            <span id="select-count">0 turnos seleccionados</span>
+            <div style="flex:1;"></div>
+            <button class="btn btn-danger" onclick="eliminarSeleccionados()">✕ ELIMINAR</button>
+            <button class="btn" onclick="toggleSelectMode()">CANCELAR</button>
+        </div>
+
+        <!-- Input -->
+        <div id="input-area">
+            <textarea id="user-input" placeholder="Escribe tu prompt (Enter envía · Shift+Enter nueva línea)..."></textarea>
+            <button id="btn-send" class="send-btn" onclick="enviarMensaje()">ENVIAR</button>
+            <button id="btn-stop" onclick="abortar()">■ STOP</button>
+        </div>
+    </div>
+
+    <!-- Toggle handle derecho -->
+    <div id="sessions-toggle" onclick="toggleSessions()">›</div>
+
+    <!-- PANEL SESIONES -->
+    <div id="sessions-panel">
+        <div class="panel-header">// SESIONES</div>
+        <div id="sessions-list" class="panel-inner">
+            <div style="padding:20px 14px; color:var(--text3); font-family:var(--mono); font-size:10px;">Cargando...</div>
+        </div>
+    </div>
+
+</div>
+
+<!-- MODAL FINALIZAR -->
+<div id="modal-fin" class="modal-overlay">
+    <div class="modal">
+        <h3>// REGISTRAR SESIÓN</h3>
+        <input type="text" id="modal-subtitulo" placeholder="Subtítulo (ej: stress test Llama 3.2)">
+        <textarea id="modal-reacciones" rows="4" placeholder="Reacciones viscerales... (qué pasó, qué falló, qué sorprendió)"></textarea>
+        <div class="modal-btns">
+            <button class="btn" onclick="cerrarModal('modal-fin')">Cancelar</button>
+            <button class="btn btn-accent" onclick="finalizarSesion()">Guardar y limpiar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+//  ESTADO GLOBAL
+// ════════════════════════════════════════════
+let sessionID       = "lab_" + Math.floor(Date.now() / 1000);
+let interacciones   = [];   // historial completo del cliente
+let turnoIdx        = 0;    // índice incremental de turno
+let estadoBase      = null; // para delta tracking
+let abortController = null;
+let modelosCache    = {};
+
+// Timers
+let sessionStartTime  = Date.now();
+let sessionAcum       = 0;   // segundos acumulados de interacciones previas
+let clockInterval     = null;
+let inferenceInterval = null;
+
+// Escritura
+let promptArchivoNombre = "";
+let promptArchivoTexto  = "";
+let cargandoPrompt      = false;
+let teclaInicio         = null;   // timestamp primera tecla en el input
+
+// Select mode
+let selectMode = false;
+let seleccionados = new Set();   // índices de turno
+
+// Re-sesión
+let isResession = false;
+
+// ════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════
+window.onload = async () => {
+    cargarDesdeLocalStorage();
+    await cargarModelos();
+    await cargarListaPrompts();
+    await cargarSesiones();
+    iniciarSesionEnServidor();
+    startSessionClock();
+};
+
+function cargarDesdeLocalStorage() {
+    try {
+        const backup = localStorage.getItem("lab21_backup");
+        if (!backup) return;
+        const data = JSON.parse(backup);
+        // Solo restaurar si el sessionID coincide (misma pestaña)
+        if (data.sessionID === sessionID && data.interacciones?.length > 0) {
+            // Hay backup de una sesión rota — el reload resetea sessionID,
+            // así que esto raramente activa. Se usa principalmente si
+            // el usuario cierra y abre en la misma sesión.
+            console.log("[lab21] backup encontrado, ignorando (sessionID distinto)");
+        }
+    } catch(e) {}
+}
+
+function guardarEnLocalStorage() {
+    try {
+        localStorage.setItem("lab21_backup", JSON.stringify({
+            sessionID,
+            ts: Date.now(),
+            interacciones: interacciones.slice(-40)
+        }));
+    } catch(e) {}
+}
+
+async function iniciarSesionEnServidor() {
+    const estado = obtenerEstado();
+    await fetch("/api/sesiones/iniciar", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            id_sesion: sessionID,
+            modelo: estado.modelo,
+            system_prompt: estado.system_prompt,
+            parametros: estado
+        })
+    }).catch(() => {});
+}
+
+// ════════════════════════════════════════════
+//  CLOCKS
+// ════════════════════════════════════════════
+function startSessionClock() {
+    sessionStartTime = Date.now();
+    clockInterval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - sessionStartTime) / 1000);
+        document.getElementById("clock-val").textContent = fmtTime(elapsed);
+        // acum = suma de todos los tiempos de escritura + inferencia
+        const acumSeg = Math.round(sessionAcum);
+        document.getElementById("clock-acum").textContent = fmtTime(acumSeg);
+    }, 1000);
+}
+
+function fmtTime(s) {
+    const m = Math.floor(s / 60), ss = s % 60;
+    return `${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+}
+
+// ════════════════════════════════════════════
+//  MODELOS Y SLIDERS
+// ════════════════════════════════════════════
+async function cargarModelos() {
+    const res = await fetch("/api/modelos").catch(() => null);
+    if (!res) return;
+    const data = await res.json();
+    const sel = document.getElementById("sel-model");
+    sel.innerHTML = "";
+    (data.data || []).forEach(m => {
+        modelosCache[m.id] = m.metadatos;
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = m.id;
+        sel.appendChild(opt);
+    });
+    actualizarMetaBar();
+    sel.addEventListener("change", actualizarMetaBar);
+}
+
+function actualizarMetaBar() {
+    const mId = document.getElementById("sel-model").value;
+    const m = modelosCache[mId];
+    if (!m) return;
+    document.getElementById("meta-bar").innerHTML =
+        `fam: <b>${m.familia}</b> &nbsp;·&nbsp; size: <b>${m.tamano}</b> &nbsp;·&nbsp; quant: <b>${m.cuantizacion}</b> &nbsp;·&nbsp; ${m.size_gb}GB`;
+}
+
+function syncSlider(id) {
+    document.getElementById(`val-${id}`).textContent = document.getElementById(`sl-${id}`).value;
+}
+
+async function cargarListaPrompts() {
+    const res = await fetch("/api/prompts").catch(() => null);
+    if (!res) return;
+    const data = await res.json();
+    const sel = document.getElementById("sel-prompt");
+    (data.prompts || []).forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p; opt.textContent = p;
+        sel.appendChild(opt);
+    });
+    sel.addEventListener("change", async (e) => {
+        if (!e.target.value) return;
+        cargandoPrompt = true;
+        const r = await fetch(`/api/prompts/${e.target.value}`);
+        const d = await r.json();
+        document.getElementById("prompt-textarea").value = d.contenido;
+        promptArchivoTexto = d.contenido.trim();
+        promptArchivoNombre = e.target.value.replace(".txt", "");
+        setTimeout(() => cargandoPrompt = false, 60);
+    });
+    document.getElementById("prompt-textarea").addEventListener("input", () => {
+        if (!cargandoPrompt && promptArchivoNombre) {
+            const cur = document.getElementById("prompt-textarea").value.trim();
+            if (cur !== promptArchivoTexto && !promptArchivoNombre.includes("+custom")) {
+                promptArchivoNombre += "+custom";
+            }
+        }
+    });
+}
+
+function obtenerEstado() {
+    return {
+        modelo:          document.getElementById("sel-model").value,
+        system_prompt:   document.getElementById("prompt-textarea").value.trim(),
+        origen_prompt:   promptArchivoNombre || "custom",
+        temperatura:     parseFloat(document.getElementById("sl-temp").value),
+        top_p:           parseFloat(document.getElementById("sl-topp").value),
+        top_k:           parseInt(document.getElementById("sl-topk").value),
+        max_tokens:      parseInt(document.getElementById("sl-tokens").value),
+        timeout_s:       parseInt(document.getElementById("sl-timeout").value),
+        limite_historial:parseInt(document.getElementById("sl-hist").value),
+    };
+}
+
+function aplicarEstado(est) {
+    if (est.modelo) {
+        const sel = document.getElementById("sel-model");
+        [...sel.options].forEach(o => { if (o.value === est.modelo) sel.value = est.modelo; });
+        actualizarMetaBar();
+    }
+    if (est.system_prompt !== undefined) document.getElementById("prompt-textarea").value = est.system_prompt;
+    if (est.temperatura   !== undefined) { document.getElementById("sl-temp").value = est.temperatura;    syncSlider("temp"); }
+    if (est.top_p         !== undefined) { document.getElementById("sl-topp").value = est.top_p;          syncSlider("topp"); }
+    if (est.top_k         !== undefined) { document.getElementById("sl-topk").value = est.top_k;          syncSlider("topk"); }
+    if (est.max_tokens    !== undefined) { document.getElementById("sl-tokens").value = est.max_tokens;   syncSlider("tokens"); }
+    if (est.limite_historial !== undefined) { document.getElementById("sl-hist").value = est.limite_historial; syncSlider("hist"); }
+}
+
+// ════════════════════════════════════════════
+//  ESCRITURA — TRACKING PRIMERA TECLA
+// ════════════════════════════════════════════
+document.addEventListener("DOMContentLoaded", () => {
+    const inp = document.getElementById("user-input");
+    inp.addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviarMensaje(); return; }
+        if (!teclaInicio && e.key.length === 1) teclaInicio = Date.now();
+    });
+    inp.addEventListener("input", () => {
+        if (!teclaInicio) teclaInicio = Date.now();
+        // Auto-resize
+        inp.style.height = "40px";
+        inp.style.height = Math.min(inp.scrollHeight, 160) + "px";
+    });
+});
+
+// ════════════════════════════════════════════
+//  ENVIAR MENSAJE
+// ════════════════════════════════════════════
+async function enviarMensaje() {
+    const inp = document.getElementById("user-input");
+    const texto = inp.value.trim();
+    if (!texto || abortController) return;
+
+    // Quitar empty state
+    const emptyEl = document.getElementById("empty-state");
+    if (emptyEl) emptyEl.remove();
+
+    const tiempoEscritura = teclaInicio ? Math.round((Date.now() - teclaInicio) / 100) / 10 : 0;
+    teclaInicio = null;
+    sessionAcum += tiempoEscritura;
+
+    const estado = obtenerEstado();
+    inp.value = "";
+    inp.style.height = "40px";
+
+    // Historial recortado para contexto
+    let hist = [];
+    let turnos = 0;
+    for (let i = interacciones.length - 1; i >= 0 && turnos < estado.limite_historial; i--) {
+        const it = interacciones[i];
+        if (it.role !== "system") {
+            hist.unshift({ role: it.role, content: it.content });
+            if (it.role === "user") turnos++;
+        }
+    }
+
+    // Burbuja user
+    const chat = document.getElementById("chat");
+    const myIdx = turnoIdx;
+    renderMensajeUser(texto, myIdx, chat);
+    interacciones.push({ role: "user", content: texto });
+
+    // Burbuja bot (placeholder)
+    const tId = Date.now();
+    const botEl = renderMensajeBot(tId, myIdx, estado, chat);
+    const contentEl = botEl.querySelector(".content");
+
+    turnoIdx++;
+
+    alternarBotones(true);
+    mostrarMonitor("processing");
+
+    // Cronómetro de inferencia
+    const inferStart = Date.now();
+    inferenceInterval = setInterval(() => {
+        const secs = ((Date.now() - inferStart) / 1000).toFixed(1);
+        document.getElementById("mon-time").textContent = secs + "s";
+    }, 100);
+
+    abortController = new AbortController();
+    let respuestaCompleta = "";
+    let metricas = { tiempo_s: 0, tps: 0, prompt_tokens: 0, output_tokens: 0 };
+
+    try {
+        const res = await fetch("/api/inferencia", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...estado, mensajes_historial: hist, prompt_actual: texto, tiempo_escritura_s: tiempoEscritura }),
+            signal: abortController.signal
+        });
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        contentEl.textContent = "";
+
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            const raw = decoder.decode(value);
+            const lines = raw.split("\n");
+
+            for (const line of lines) {
+                if (!line.trim()) continue;
+
+                if (line.startsWith("[FASE]||")) {
+                    // [FASE]||generating||prompt_tokens||elapsed
+                    const pts = line.split("||");
+                    const promptTok = parseInt(pts[2]) || 0;
+                    metricas.prompt_tokens = promptTok;
+                    actualizarMonitorFase("generating", 0, 0, promptTok);
+
+                } else if (line.startsWith("[TOKEN]||")) {
+                    // [TOKEN]||texto||output_tokens||tps
+                    const pts = line.split("||");
+                    const token = pts[1] || "";
+                    const outTok = parseInt(pts[2]) || 0;
+                    const tpsLive = parseFloat(pts[3]) || 0;
+                    respuestaCompleta += token;
+                    metricas.output_tokens = outTok;
+                    contentEl.textContent = respuestaCompleta;
+                    chat.scrollTop = chat.scrollHeight;
+                    actualizarMonitorGenerating(outTok, tpsLive, metricas.prompt_tokens);
+
+                } else if (line.startsWith("[DONE]||")) {
+                    // [DONE]||tiempo||tps||prompt_tokens||output_tokens
+                    const pts = line.split("||");
+                    metricas.tiempo_s = parseFloat(pts[1]) || 0;
+                    metricas.tps = parseFloat(pts[2]) || 0;
+                    metricas.prompt_tokens = parseInt(pts[3]) || metricas.prompt_tokens;
+                    metricas.output_tokens = parseInt(pts[4]) || metricas.output_tokens;
+                    actualizarMonitorFase("done", metricas.tiempo_s, metricas.tps, metricas.prompt_tokens, metricas.output_tokens);
+
+                } else if (line.startsWith("[ERROR]||")) {
+                    const tipo = line.split("||")[1] || "error";
+                    contentEl.innerHTML = `<span style="color:var(--red);">[ERROR: ${tipo}]</span>`;
+                    actualizarMonitorFase("error");
+                }
+            }
+        }
+
+        // Guardar turno
+        clearInterval(inferenceInterval);
+        sessionAcum += metricas.tiempo_s;
+        guardarTurnoCompleto(myIdx, estado, texto, respuestaCompleta, tiempoEscritura, metricas);
+        mostrarHerramientasTurno(botEl, tId, myIdx, estado, metricas);
+
+    } catch (err) {
+        clearInterval(inferenceInterval);
+        if (err.name === "AbortError") {
+            contentEl.innerHTML += `<span style="color:var(--red);"> [■ ABORTADO]</span>`;
+            mostrarScrubAlert(botEl, tId, myIdx);
+        } else {
+            contentEl.textContent = "Error de conexión.";
+        }
+        actualizarMonitorFase("error");
+    } finally {
+        clearInterval(inferenceInterval);
+        alternarBotones(false);
+        abortController = null;
+        // Ocultar monitor tras 3s
+        setTimeout(() => ocultarMonitor(), 3000);
+    }
+}
+
+// ════════════════════════════════════════════
+//  RENDER MENSAJES
+// ════════════════════════════════════════════
+function renderMensajeUser(texto, idx, chat) {
+    const div = document.createElement("div");
+    div.className = "msg user";
+    div.dataset.turno = idx;
+    div.innerHTML = `
+        <input type="checkbox" class="msg-select-cb" onchange="toggleSeleccion(${idx}, this)">
+        <div>
+            <div class="msg-meta">tú</div>
+            <div class="msg-bubble">${escapeHtml(texto)}</div>
+        </div>
+    `;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function renderMensajeBot(tId, idx, estado, chat) {
+    const div = document.createElement("div");
+    div.className = "msg assistant";
+    div.id = `msg_${tId}`;
+    div.dataset.turno = idx;
+    div.innerHTML = `
+        <input type="checkbox" class="msg-select-cb" onchange="toggleSeleccion(${idx}, this)">
+        <div style="flex:1; min-width:0;">
+            <div class="msg-meta">${estado.modelo}</div>
+            <div class="msg-bubble content">⏳ procesando<span class="monitor-dots"></span></div>
+            <div class="turn-tools" id="tools_${tId}"></div>
+            <div id="params_${tId}" class="turn-params">
+                mod: ${estado.modelo} &nbsp;|&nbsp; T: ${estado.temperatura} &nbsp;|&nbsp; K: ${estado.top_k} &nbsp;|&nbsp; P: ${estado.top_p}<br>
+                sys (${estado.origen_prompt}): ${escapeHtml(estado.system_prompt.substring(0,80))}…
+            </div>
+        </div>
+    `;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+    return div;
+}
+
+function mostrarHerramientasTurno(botEl, tId, idx, estado, metricas) {
+    const tools = botEl.querySelector(`#tools_${tId}`);
+    tools.className = "turn-tools visible";
+    tools.innerHTML = `
+        <span class="turn-metric">${metricas.tiempo_s}s &nbsp;·&nbsp; ${metricas.tps} T/s &nbsp;·&nbsp; ↑${metricas.prompt_tokens} ↓${metricas.output_tokens}</span>
+        <button class="turn-btn" onclick="toggleParams('${tId}')">[⚙]</button>
+        <button class="turn-btn danger" onclick="podarDesde('${tId}', ${idx})">[✂ podar]</button>
+    `;
+}
+
+function escapeHtml(str) {
+    return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// ════════════════════════════════════════════
+//  MONITOR DE INFERENCIA
+// ════════════════════════════════════════════
+function mostrarMonitor(fase) {
+    const mon = document.getElementById("inference-monitor");
+    mon.classList.add("visible");
+    const phaseEl = document.getElementById("mon-phase");
+    phaseEl.className = `monitor-phase phase-${fase}`;
+    phaseEl.textContent = fase.toUpperCase();
+    document.getElementById("mon-tokens").textContent = "0";
+    document.getElementById("mon-tps").textContent = "—";
+    document.getElementById("mon-prompt-tok").textContent = "—";
+}
+
+function actualizarMonitorFase(fase, tiempo, tps, promptTok, outTok) {
+    const phaseEl = document.getElementById("mon-phase");
+    phaseEl.className = `monitor-phase phase-${fase}`;
+    phaseEl.textContent = fase.toUpperCase();
+    if (tiempo !== undefined && tiempo > 0) document.getElementById("mon-time").textContent = tiempo + "s";
+    if (tps) document.getElementById("mon-tps").textContent = tps;
+    if (promptTok) document.getElementById("mon-prompt-tok").textContent = promptTok + " tk";
+    if (outTok) document.getElementById("mon-tokens").textContent = outTok;
+}
+
+function actualizarMonitorGenerating(outTok, tps, promptTok) {
+    document.getElementById("mon-tokens").textContent = outTok;
+    document.getElementById("mon-tps").textContent = tps;
+    if (promptTok) document.getElementById("mon-prompt-tok").textContent = promptTok + " tk";
+    document.getElementById("mon-phase").className = "monitor-phase phase-generating";
+    document.getElementById("mon-phase").textContent = "GENERATING";
+}
+
+function ocultarMonitor() {
+    document.getElementById("inference-monitor").classList.remove("visible");
+}
+
+// ════════════════════════════════════════════
+//  STOP Y SCRUB
+// ════════════════════════════════════════════
+function abortar() {
+    if (abortController) abortController.abort();
+}
+
+function mostrarScrubAlert(botEl, tId, idx) {
+    const existing = botEl.querySelector(".scrub-alert");
+    if (existing) existing.remove();
+    const div = document.createElement("div");
+    div.className = "scrub-alert";
+    div.innerHTML = `
+        <div class="scrub-alert-title">■ Generación interrumpida — ¿qué hacemos con esta interacción?</div>
+        <div class="scrub-alert-btns">
+            <button class="scrub-yes" onclick="podarDesde('${tId}', ${idx})">Borrar y reintentar</button>
+            <button class="scrub-no" onclick="this.closest('.scrub-alert').remove()">Conservar</button>
+        </div>
+    `;
+    botEl.querySelector("div").appendChild(div);
+}
+
+// ════════════════════════════════════════════
+//  PODA Y HERRAMIENTAS DE TURNO
+// ════════════════════════════════════════════
+function toggleParams(tId) {
+    const p = document.getElementById(`params_${tId}`);
+    p.style.display = p.style.display === "none" || !p.style.display ? "block" : "none";
+}
+
+function podarDesde(tId, idx) {
+    const chat = document.getElementById("chat");
+    const nodos = [...chat.children];
+    // Encontrar el índice del turno en el DOM
+    const msgEl = document.getElementById(`msg_${tId}`);
+    if (!msgEl) return;
+    const domIdx = nodos.indexOf(msgEl);
+    // El user está justo antes del assistant
+    for (let i = nodos.length - 1; i >= domIdx - 1; i--) {
+        if (nodos[i]) nodos[i].remove();
+    }
+    // Cortar array de interacciones: cada turno tiene 2 entradas (user + assistant)
+    interacciones.splice(idx * 2);
+    turnoIdx = idx;
+    guardarEnLocalStorage();
+}
+
+function deshacerUltimoTurno() {
+    const chat = document.getElementById("chat");
+    if (chat.children.length >= 2) {
+        chat.lastElementChild.remove();
+        chat.lastElementChild.remove();
+        interacciones.splice(-2);
+        turnoIdx = Math.max(0, turnoIdx - 1);
+        guardarEnLocalStorage();
+    }
+}
+
+// ════════════════════════════════════════════
+//  SELECT MODE (borrado múltiple)
+// ════════════════════════════════════════════
+function toggleSelectMode() {
+    selectMode = !selectMode;
+    seleccionados.clear();
+    document.body.classList.toggle("select-mode", selectMode);
+    document.getElementById("select-toolbar").classList.toggle("visible", selectMode);
+    document.getElementById("select-count").textContent = "0 turnos seleccionados";
+    document.getElementById("btn-select-mode").classList.toggle("active", selectMode);
+    if (!selectMode) {
+        document.querySelectorAll(".msg-select-cb").forEach(cb => cb.checked = false);
+    }
+}
+
+function toggleSeleccion(idx, cb) {
+    if (cb.checked) seleccionados.add(idx);
+    else seleccionados.delete(idx);
+    const n = seleccionados.size;
+    document.getElementById("select-count").textContent = `${n} turno${n !== 1 ? "s" : ""} seleccionado${n !== 1 ? "s" : ""}`;
+}
+
+function eliminarSeleccionados() {
+    if (seleccionados.size === 0) return;
+    const idxs = [...seleccionados].sort((a, b) => b - a);
+    const chat = document.getElementById("chat");
+
+    idxs.forEach(idx => {
+        // Buscar nodos con data-turno = idx
+        const nodos = chat.querySelectorAll(`[data-turno="${idx}"]`);
+        nodos.forEach(n => n.remove());
+        // Cortar interacciones: user en idx*2, assistant en idx*2+1
+        const start = idx * 2;
+        if (start < interacciones.length) interacciones.splice(start, 2);
+    });
+
+    // Eliminar en servidor
+    fetch(`/api/sesiones/${sessionID}/turnos`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_sesion: sessionID, turnos: [...seleccionados] })
+    }).catch(() => {});
+
+    guardarEnLocalStorage();
+    toggleSelectMode();
+}
+
+// ════════════════════════════════════════════
+//  GUARDAR TURNO EN SERVIDOR (autoguardado)
+// ════════════════════════════════════════════
+function guardarTurnoCompleto(idx, estado, promptUsuario, respuesta, tiempoEscritura, metricas) {
+    // Guardar en array local con delta tracking
+    const reg = { role: "assistant", content: respuesta, metricas };
+    if (!estadoBase) {
+        estadoBase = estado;
+        reg.estado_inferencia = estado;
+    } else {
+        const cambios = {};
+        for (let k in estado) { if (estado[k] !== estadoBase[k]) cambios[k] = estado[k]; }
+        if (Object.keys(cambios).length > 0) { reg.cambios_inferencia = cambios; estadoBase = estado; }
+    }
+    interacciones.push(reg);
+    guardarEnLocalStorage();
+
+    // Persistir al servidor inmediatamente
+    fetch("/api/sesiones/turno", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            id_sesion: sessionID,
+            turno: idx,
+            modelo: estado.modelo,
+            prompt_usuario: promptUsuario,
+            respuesta_modelo: respuesta,
+            tiempo_escritura_s: tiempoEscritura,
+            tiempo_inferencia_s: metricas.tiempo_s,
+            tps: metricas.tps,
+            prompt_tokens: metricas.prompt_tokens,
+            output_tokens: metricas.output_tokens,
+        })
+    }).catch(() => {});
+}
+
+// ════════════════════════════════════════════
+//  NUEVA CONVERSACIÓN
+// ════════════════════════════════════════════
+function nuevaConversacion() {
+    if (interacciones.length > 0 && !confirm("¿Nueva conversación? El historial actual se perderá si no lo guardaste.")) return;
+    sessionID       = "lab_" + Math.floor(Date.now() / 1000);
+    interacciones   = [];
+    turnoIdx        = 0;
+    estadoBase      = null;
+    teclaInicio     = null;
+    sessionAcum     = 0;
+    isResession     = false;
+
+    document.body.classList.remove("resession");
+    document.getElementById("resession-badge").style.display = "none";
+
+    const chat = document.getElementById("chat");
+    chat.innerHTML = `<div id="empty-state">
+        <div class="big">◎</div>
+        <span>LAB21 // MODO DERRETIDO</span>
+        <span style="color:var(--text3); margin-top:4px;">escribe para comenzar</span>
+    </div>`;
+
+    localStorage.removeItem("lab21_backup");
+    iniciarSesionEnServidor();
+}
+
+// ════════════════════════════════════════════
+//  SESIONES — PANEL DERECHO
+// ════════════════════════════════════════════
+async function cargarSesiones() {
+    const res = await fetch("/api/sesiones").catch(() => null);
+    if (!res) return;
+    const data = await res.json();
+    renderSesiones(data.sesiones || []);
+}
+
+function renderSesiones(sesiones) {
+    const list = document.getElementById("sessions-list");
+    if (sesiones.length === 0) {
+        list.innerHTML = `<div style="padding:20px 14px; color:var(--text3); font-family:var(--mono); font-size:10px;">Sin sesiones guardadas</div>`;
+        return;
+    }
+    list.innerHTML = sesiones.map(s => {
+        const fecha = new Date(s.fecha).toLocaleDateString("es-CL", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
+        const dur = fmtTime(Math.round(s.duracion_total_s || 0));
+        return `<div class="session-item" onclick="cargarSesion('${s.id_sesion}')">
+            <div class="session-title">${escapeHtml(s.titulo || s.id_sesion)}</div>
+            <div class="session-sub">${fecha} &nbsp;·&nbsp; ${dur}</div>
+            ${s.subtitulo ? `<div class="session-sub" style="color:var(--text2); margin-top:2px;">${escapeHtml(s.subtitulo)}</div>` : ""}
+        </div>`;
+    }).join("");
+}
+
+async function cargarSesion(id) {
+    const res = await fetch(`/api/sesiones/${id}`).catch(() => null);
+    if (!res || !res.ok) return;
+    const data = await res.json();
+
+    // Si hay conversación activa, confirmar
+    if (interacciones.length > 0 && !confirm("¿Cargar esta sesión? Se reemplazará la conversación actual.")) return;
+
+    // Activar modo re-sesión
+    isResession = true;
+    document.body.classList.add("resession");
+    const badge = document.getElementById("resession-badge");
+    badge.style.display = "block";
+    badge.textContent = `RE-SESSION // ${id}`;
+
+    // Restaurar parámetros e inferencia
+    if (data.parametros_finales) aplicarEstado(data.parametros_finales);
+    if (data.system_prompt) document.getElementById("prompt-textarea").value = data.system_prompt;
+
+    // Nuevo sessionID para no sobreescribir la sesión original
+    sessionID     = "lab_resession_" + Math.floor(Date.now() / 1000);
+    interacciones = [];
+    turnoIdx      = 0;
+    estadoBase    = null;
+    sessionAcum   = 0;
+
+    // Renderizar historial
+    const chat = document.getElementById("chat");
+    chat.innerHTML = "";
+
+    (data.interacciones || []).forEach((inter, i) => {
+        if (inter.role_user !== undefined) {
+            // formato nuevo (por turno)
+            renderMensajeUser(inter.role_user, turnoIdx, chat);
+            interacciones.push({ role: "user", content: inter.role_user });
+
+            const tId = Date.now() + i;
+            const est = obtenerEstado();
+            const botEl = renderMensajeBot(tId, turnoIdx, est, chat);
+            botEl.querySelector(".content").textContent = inter.role_assistant || "";
+            const m = inter.metricas || {};
+            mostrarHerramientasTurno(botEl, tId, turnoIdx, est, {
+                tiempo_s: m.tiempo_inferencia_s || 0,
+                tps: m.tps || 0,
+                prompt_tokens: m.prompt_tokens || 0,
+                output_tokens: m.output_tokens || 0,
+            });
+            interacciones.push({ role: "assistant", content: inter.role_assistant || "" });
+            turnoIdx++;
+
+        } else if (inter.role === "user" || inter.role === "assistant") {
+            // formato legado
+            if (inter.role === "user") {
+                renderMensajeUser(inter.content || "", turnoIdx, chat);
+                interacciones.push({ role: "user", content: inter.content || "" });
+            } else {
+                const tId = Date.now() + i;
+                const est = obtenerEstado();
+                const botEl = renderMensajeBot(tId, turnoIdx, est, chat);
+                botEl.querySelector(".content").textContent = inter.content || "";
+                mostrarHerramientasTurno(botEl, tId, turnoIdx, est, { tiempo_s:0, tps:0, prompt_tokens:0, output_tokens:0 });
+                interacciones.push({ role: "assistant", content: inter.content || "" });
+                turnoIdx++;
+            }
+        }
+    });
+
+    iniciarSesionEnServidor();
+    chat.scrollTop = chat.scrollHeight;
+
+    // Marcar activa en lista
+    document.querySelectorAll(".session-item").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".session-item").forEach(el => {
+        if (el.onclick?.toString().includes(id)) el.classList.add("active");
+    });
+}
+
+// ════════════════════════════════════════════
+//  FINALIZAR SESIÓN
+// ════════════════════════════════════════════
+function abrirModalFin() {
+    if (interacciones.length === 0) { alert("No hay interacciones para guardar."); return; }
+    document.getElementById("modal-fin").classList.add("open");
+}
+
+function cerrarModal(id) {
+    document.getElementById(id).classList.remove("open");
+}
+
+async function finalizarSesion() {
+    const estado = obtenerEstado();
+    const payload = {
+        id_sesion:          sessionID,
+        subtitulo_humano:   document.getElementById("modal-subtitulo").value,
+        reacciones_viscerales: document.getElementById("modal-reacciones").value,
+        historial_completo: interacciones,
+        parametros_finales: estado,
+        metadatos_modelo:   modelosCache[estado.modelo] || {},
+        duracion_total_s:   Math.round(sessionAcum),
+    };
+    const res = await fetch("/api/sesiones/finalizar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    cerrarModal("modal-fin");
+    await cargarSesiones();
+    alert(`Sesión guardada: "${data.titulo_ia}"`);
+    nuevaConversacion();
+}
+
+// ════════════════════════════════════════════
+//  UI HELPERS
+// ════════════════════════════════════════════
+function alternarBotones(generando) {
+    document.getElementById("btn-send").style.display = generando ? "none" : "";
+    document.getElementById("btn-stop").style.display = generando ? "" : "none";
+}
+
+function toggleSidebar() {
+    const sb = document.getElementById("sidebar");
+    const tog = document.getElementById("sidebar-toggle");
+    const isCollapsed = sb.classList.toggle("collapsed");
+    tog.textContent = isCollapsed ? "›" : "‹";
+    tog.style.left = isCollapsed ? "0" : "var(--sidebar-w)";
+}
+
+function toggleSessions() {
+    const sp = document.getElementById("sessions-panel");
+    const tog = document.getElementById("sessions-toggle");
+    const isCollapsed = sp.classList.toggle("collapsed");
+    tog.textContent = isCollapsed ? "‹" : "›";
+}
+</script>
+</body>
+</html>
